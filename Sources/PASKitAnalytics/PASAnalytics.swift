@@ -48,6 +48,15 @@ public final class PASAnalytics {
         posthog.debug = config.debug
         #if os(iOS)
         posthog.sessionReplay = config.sessionReplay
+        let options = config.sessionReplayOptions
+        let replay = posthog.sessionReplayConfig
+        replay.screenshotMode = options.screenshotMode
+        replay.maskAllTextInputs = options.maskAllTextInputs
+        replay.maskAllImages = options.maskAllImages
+        replay.maskAllSandboxedViews = options.maskAllSandboxedViews
+        replay.captureNetworkTelemetry = options.captureNetworkTelemetry
+        replay.captureLogs = options.captureLogs
+        replay.throttleDelay = options.throttleDelay
         #endif
         PostHogSDK.shared.setup(posthog)
         isConfigured = true
@@ -126,6 +135,43 @@ public final class PASAnalytics {
     /// rarely need to call this.
     public func flush() {
         PostHogSDK.shared.flush()
+    }
+
+    // MARK: - Session Replay
+
+    /// Starts (or resumes) session replay recording, with the
+    /// `sessionReplayOptions` passed to `setup`. Works with
+    /// `PASAnalyticsConfig.sessionReplay` off, so an app can record only
+    /// part of a run. Idempotent. A no-op before `setup`, while opted out,
+    /// and outside iOS. PostHog records only while session replay is on in
+    /// the PostHog project, and only once its remote config has loaded, so
+    /// the first moments after a fresh install's `setup` may be missing.
+    public func startSessionReplay() {
+        guard isConfigured else { return }
+        #if os(iOS)
+        PostHogSDK.shared.startSessionRecording()
+        #endif
+    }
+
+    /// Stops session replay recording. Idempotent. A no-op before `setup`
+    /// and outside iOS.
+    public func stopSessionReplay() {
+        guard isConfigured else { return }
+        #if os(iOS)
+        PostHogSDK.shared.stopSessionRecording()
+        #endif
+    }
+
+    /// Whether session replay is recording right now: started, with a
+    /// session, and allowed by the PostHog project. `false` before `setup`
+    /// and outside iOS.
+    public var isSessionReplayActive: Bool {
+        guard isConfigured else { return false }
+        #if os(iOS)
+        return PostHogSDK.shared.isSessionReplayActive()
+        #else
+        return false
+        #endif
     }
 
     // MARK: - Feature Flags

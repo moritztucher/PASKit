@@ -73,6 +73,23 @@ if PASAnalytics.shared.isFeatureEnabled("new_paywall") {
 
 For payload-bearing flags use `PASAnalytics.featureFlagPayload(_:)`.
 
+## Session replay
+
+Session replay is iOS-only and off by default. `sessionReplay: true` records every session from `setup` on. To record a single flow instead (say, the first run), leave it off and start and stop it at runtime:
+
+```swift
+PASAnalytics.shared.setup(.init(
+    apiKey: AppKeys.posthog,
+    sessionReplayOptions: .init(screenshotMode: true, maskAllTextInputs: false)
+))
+
+PASAnalytics.shared.startSessionReplay()
+// …
+PASAnalytics.shared.stopSessionReplay()
+```
+
+`PASSessionReplayOptions` sets how replay records. SwiftUI screens need `screenshotMode: true`. PostHog's `maskAllTextInputs` masks all text, not only text fields, so a readable replay turns it off and marks sensitive views with `pasReplayMask()`. Network telemetry is off unless you opt in. PostHog records only while session replay is on in the project settings.
+
 ## Consent
 
 `PASAnalytics.shared.optIn()` / `.optOut()` toggle PostHog's capture switch. Call from a privacy settings screen or in response to an in-app consent banner.

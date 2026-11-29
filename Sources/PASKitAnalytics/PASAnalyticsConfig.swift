@@ -16,7 +16,11 @@ public struct PASAnalyticsConfig: Sendable {
     public let host: String
     public let captureApplicationLifecycleEvents: Bool
     public let captureScreenViews: Bool
+    /// Record every session from `setup` on (iOS only). Leave it off and
+    /// call `PASAnalytics.startSessionReplay()` to record only part of a run.
     public let sessionReplay: Bool
+    /// How replay records, whichever way it starts. iOS only.
+    public let sessionReplayOptions: PASSessionReplayOptions
     public let debug: Bool
 
     public init(
@@ -25,6 +29,7 @@ public struct PASAnalyticsConfig: Sendable {
         captureApplicationLifecycleEvents: Bool = true,
         captureScreenViews: Bool = true,
         sessionReplay: Bool = false,
+        sessionReplayOptions: PASSessionReplayOptions = .init(),
         debug: Bool = false
     ) {
         self.apiKey = apiKey
@@ -32,6 +37,7 @@ public struct PASAnalyticsConfig: Sendable {
         self.captureApplicationLifecycleEvents = captureApplicationLifecycleEvents
         self.captureScreenViews = captureScreenViews
         self.sessionReplay = sessionReplay
+        self.sessionReplayOptions = sessionReplayOptions
         self.debug = debug
     }
 }
