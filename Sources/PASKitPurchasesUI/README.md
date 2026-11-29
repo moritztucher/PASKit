@@ -5,7 +5,9 @@ The RevenueCat dashboard-designed paywall (`RevenueCatUI`) for a placement, redu
 ## API
 
 - `PASPaywallEntitlement` — `.purchased(CustomerInfo)` / `.restored(CustomerInfo)`, with a `customerInfo` accessor.
+- `PASPaywallPurchaseEvent` — `.started(Package)` / `.cancelled(Package?)` / `.failed(Package?, NSError)`: the steps of one purchase attempt. (0.8.5)
 - `PASPaywallView` — SwiftUI view. `init(placementID:entitlementID:displayCloseButton:fonts:onEntitled:onClose:)`, plus a typed `init(placement:entitlement:…)` for the app's `String`-backed enums. Resolves the offering through `PASPurchases.offering(forPlacement:)` (falling back to the current offering, then to RevenueCat's own current-offering paywall if the lookup fails). `onEntitled` fires once a purchase or restore leaves the entitlement active; `onClose` when the paywall asks to be dismissed without it. `onEntitlement:` in place of `onEntitled:` reports a `PASPaywallEntitlement` (`.purchased` / `.restored`, each with the `CustomerInfo`). Exactly one fires per presentation. Never dismisses itself, so it works embedded (a non-swipeable paywall) and in a `.sheet`.
+- `PASPaywallView.onPurchaseEvent(_:)` — chainable; reports each purchase step as a `PASPaywallPurchaseEvent`, for analytics between "shown" and the outcome. Fires zero or more times per presentation, never for a restore, and does not affect `onEntitled` / `onClose`. Cancel and failure carry the package of the attempt that started (`nil` if none was seen). (0.8.5)
 
 ## Example
 
