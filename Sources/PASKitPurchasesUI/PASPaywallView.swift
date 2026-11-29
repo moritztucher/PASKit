@@ -29,6 +29,25 @@ public enum PASPaywallEntitlement {
     }
 }
 
+/// A step inside a purchase attempt on a `PASPaywallView`, for analytics
+/// between "the paywall was shown" and its outcome. Not an outcome: these
+/// fire zero or more times per presentation (a learner can start and
+/// cancel several times) and never affect `onEntitlement` / `onClose`.
+///
+/// RevenueCat reports the package only when a purchase starts, so
+/// `.cancelled` and `.failed` carry the package of the attempt the view saw
+/// start, and `nil` if it saw none.
+@available(tvOS, unavailable)
+public enum PASPaywallPurchaseEvent {
+    /// The learner picked a package and the store purchase began.
+    case started(Package)
+    /// The learner cancelled the store's purchase sheet.
+    case cancelled(Package?)
+    /// The purchase failed. RevenueCat reports a pending payment (Ask to
+    /// Buy) here too, as its `paymentPendingError`.
+    case failed(Package?, NSError)
+}
+
 /// Renders the RevenueCat paywall attached to the offering a placement
 /// resolves to (`PASPurchases.offering(forPlacement:)`, falling back to the
 /// current offering).
@@ -51,6 +70,11 @@ public enum PASPaywallEntitlement {
 /// be embedded directly (a non-swipeable "hard" paywall) as well as shown in
 /// a `.sheet`. Pass `onEntitlement:` instead of `onEntitled:` to learn
 /// whether the entitlement came from a purchase or a restore.
+///
+/// Chain `.onPurchaseEvent { … }` to also hear the steps of each purchase
+/// attempt (started, cancelled, failed). Those are not outcomes: they fire
+/// zero or more times and do not change the once-only `onEntitlement` /
+/// `onClose`.
 @available(tvOS, unavailable)
 public struct PASPaywallView: View {
 
@@ -60,11 +84,17 @@ public struct PASPaywallView: View {
     private let fonts: PaywallFontProvider
     private let onEntitlement: (PASPaywallEntitlement) -> Void
     private let onClose: () -> Void
+    /// Set through `onPurchaseEvent(_:)`.
+    private var purchaseEventHandler: ((PASPaywallPurchaseEvent) -> Void)?
 
     @State private var phase: Phase = .loading
     /// Set once either outcome has been reported, so RevenueCat's
     /// post-purchase dismissal request does not also report a close.
     @State private var isFinished = false
+    /// The package of the purchase attempt in progress. RevenueCat names
+    /// the package only when a purchase starts, so cancel and failure
+    /// events read it from here.
+    @State private var packageInFlight: Package?
 
     private enum Phase {
         case loading
@@ -143,9 +173,36 @@ public struct PASPaywallView: View {
                   onEntitled: onEntitled, onClose: onClose)
     }
 
+    /// Reports each step of a purchase attempt (`PASPaywallPurchaseEvent`):
+    /// started, cancelled, failed. Fires zero or more times per
+    /// presentation, never for a restore, and does not affect the once-only
+    /// `onEntitlement` / `onClose`.
+    public func onPurchaseEvent(_ handler: @escaping (PASPaywallPurchaseEvent) -> Void) -> PASPaywallView {
+        var copy = self
+        copy.purchaseEventHandler = handler
+        return copy
+    }
+
     public var body: some View {
         content
-            .onPurchaseCompleted { info in finishIfEntitled(.purchased(info)) }
+            .onPurchaseStarted { (package: Package) in
+                packageInFlight = package
+                purchaseEventHandler?(.started(package))
+            }
+            .onPurchaseCompleted { info in
+                packageInFlight = nil
+                finishIfEntitled(.purchased(info))
+            }
+            .onPurchaseCancelled {
+                let package = packageInFlight
+                packageInFlight = nil
+                purchaseEventHandler?(.cancelled(package))
+            }
+            .onPurchaseFailure { error in
+                let package = packageInFlight
+                packageInFlight = nil
+                purchaseEventHandler?(.failed(package, error))
+            }
             .onRestoreCompleted { info in finishIfEntitled(.restored(info)) }
             .onRequestedDismissal { finish(nil) }
             .task { await load() }
