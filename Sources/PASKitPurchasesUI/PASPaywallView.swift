@@ -50,7 +50,8 @@ public enum PASPaywallPurchaseEvent {
 
 /// Renders the RevenueCat paywall attached to the offering a placement
 /// resolves to (`PASPurchases.offering(forPlacement:)`, falling back to the
-/// current offering).
+/// current offering), or to one offering named by its identifier
+/// (`init(offeringID:…)`, e.g. a debug screen that previews every paywall).
 ///
 /// ```swift
 /// enum Entitlement: String { case premium }
@@ -71,6 +72,10 @@ public enum PASPaywallPurchaseEvent {
 /// a `.sheet`. Pass `onEntitlement:` instead of `onEntitled:` to learn
 /// whether the entitlement came from a purchase or a restore.
 ///
+/// `init(offeringID:…)` skips the placement targeting and shows the paywall
+/// of that offering (`PASPurchases.offering(identifier:)`), with the same
+/// outcomes and fallback.
+///
 /// Chain `.onPurchaseEvent { … }` to also hear the steps of each purchase
 /// attempt (started, cancelled, failed). Those are not outcomes: they fire
 /// zero or more times and do not change the once-only `onEntitlement` /
@@ -78,7 +83,7 @@ public enum PASPaywallPurchaseEvent {
 @available(tvOS, unavailable)
 public struct PASPaywallView: View {
 
-    private let placementID: String?
+    private let source: Source
     private let entitlementID: String
     private let displayCloseButton: Bool
     private let fonts: PaywallFontProvider
@@ -96,11 +101,20 @@ public struct PASPaywallView: View {
     /// events read it from here.
     @State private var packageInFlight: Package?
 
+    /// Where the offering comes from.
+    private enum Source {
+        /// The offering the placement resolves to; `nil` is the current one.
+        case placement(String?)
+        /// One offering, by its dashboard identifier.
+        case offering(String)
+    }
+
     private enum Phase {
         case loading
         case offering(Offering)
-        /// The placement lookup failed (offline, misconfigured). RevenueCat's
-        /// own current-offering paywall takes over and shows its error UI.
+        /// The lookup failed (offline, misconfigured, an unknown offering
+        /// identifier). RevenueCat's own current-offering paywall takes over
+        /// and shows its error UI.
         case fallback
     }
 
@@ -121,7 +135,7 @@ public struct PASPaywallView: View {
         onEntitlement: @escaping (PASPaywallEntitlement) -> Void,
         onClose: @escaping () -> Void
     ) {
-        self.placementID = placementID
+        self.source = .placement(placementID)
         self.entitlementID = entitlementID
         self.displayCloseButton = displayCloseButton
         self.fonts = fonts
@@ -171,6 +185,49 @@ public struct PASPaywallView: View {
         self.init(placementID: placement.rawValue, entitlementID: entitlement.rawValue,
                   displayCloseButton: displayCloseButton, fonts: fonts,
                   onEntitled: onEntitled, onClose: onClose)
+    }
+
+    /// The paywall of one offering, by its dashboard identifier, whatever
+    /// the placement targeting would pick, reporting how the entitlement
+    /// became active. An identifier the dashboard does not have falls back
+    /// to RevenueCat's current-offering paywall, as a failed placement
+    /// lookup does.
+    ///
+    /// - Parameters:
+    ///   - offeringID: Dashboard offering identifier.
+    ///   - entitlementID: The entitlement a purchase must activate.
+    ///   - displayCloseButton: Whether RevenueCat adds its close button.
+    ///   - fonts: Custom fonts for paywalls that use the app's typeface.
+    ///   - onEntitlement: Fires once, with how the entitlement became
+    ///     active.
+    public init(
+        offeringID: String,
+        entitlementID: String,
+        displayCloseButton: Bool = true,
+        fonts: PaywallFontProvider = DefaultPaywallFontProvider(),
+        onEntitlement: @escaping (PASPaywallEntitlement) -> Void,
+        onClose: @escaping () -> Void
+    ) {
+        self.source = .offering(offeringID)
+        self.entitlementID = entitlementID
+        self.displayCloseButton = displayCloseButton
+        self.fonts = fonts
+        self.onEntitlement = onEntitlement
+        self.onClose = onClose
+    }
+
+    /// Typed-entitlement variant of `init(offeringID:entitlementID:…)`.
+    public init<E: RawRepresentable>(
+        offeringID: String,
+        entitlement: E,
+        displayCloseButton: Bool = true,
+        fonts: PaywallFontProvider = DefaultPaywallFontProvider(),
+        onEntitlement: @escaping (PASPaywallEntitlement) -> Void,
+        onClose: @escaping () -> Void
+    ) where E.RawValue == String {
+        self.init(offeringID: offeringID, entitlementID: entitlement.rawValue,
+                  displayCloseButton: displayCloseButton, fonts: fonts,
+                  onEntitlement: onEntitlement, onClose: onClose)
     }
 
     /// Reports each step of a purchase attempt (`PASPaywallPurchaseEvent`):
@@ -223,18 +280,26 @@ public struct PASPaywallView: View {
 
     private func load() async {
         guard case .loading = phase else { return }
-        guard let placementID else {
-            phase = .fallback
-            return
-        }
         do {
-            if let offering = try await PASPurchases.shared.offering(forPlacement: placementID) {
+            if let offering = try await resolveOffering() {
                 phase = .offering(offering)
             } else {
                 phase = .fallback
             }
         } catch {
             phase = .fallback
+        }
+    }
+
+    /// `nil` when there is nothing to look up or the lookup found nothing.
+    private func resolveOffering() async throws -> Offering? {
+        switch source {
+        case .placement(nil):
+            nil
+        case .placement(let placementID?):
+            try await PASPurchases.shared.offering(forPlacement: placementID)
+        case .offering(let offeringID):
+            try await PASPurchases.shared.offering(identifier: offeringID)
         }
     }
 
