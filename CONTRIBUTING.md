@@ -34,7 +34,7 @@ swift test
 
 - Swift 6 toolchain, iOS 18+ / macOS 15+.
 - SwiftLint runs as a build-tool plugin — keep the build warning-clean.
-- CI builds on macOS and across the per-module iOS simulator schemes, and runs `swift test`. `PASKitCoreTests` (Swift Testing) covers PASKitCore's pure logic; make sure both `swift build` and `swift test` pass locally before opening a PR, and add tests alongside behaviour changes where you can.
+- There is no CI: checks run on the Mac before a release (`swift build`, `swift test`, an iOS Simulator build of the touched modules, `Scripts/check-collisions.py --self-check`). `PASKitCoreTests` (Swift Testing) covers PASKitCore's pure logic; make sure both `swift build` and `swift test` pass locally before opening a PR, and add tests alongside behaviour changes where you can.
 
 ### The collision-detector script
 
