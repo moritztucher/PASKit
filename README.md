@@ -6,7 +6,6 @@
 [![Platforms](https://img.shields.io/badge/Platforms-iOS%2018%2B%20%7C%20macOS%2015%2B-blue.svg)](#)
 [![SPM compatible](https://img.shields.io/badge/SPM-compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![DocC](https://img.shields.io/badge/docs-DocC-blue.svg)](https://moritztucher.github.io/PASKit/documentation/paskit/)
 
 ## What it is
 
@@ -153,9 +152,7 @@ PASKit ships with [CLAUDE-INTEGRATION.md](CLAUDE-INTEGRATION.md) — drop `@../P
 
 ## Documentation
 
-DocC-generated reference: [moritztucher.github.io/PASKit](https://moritztucher.github.io/PASKit/documentation/paskit/) (published from `main`).
-
-Inline `///` comments drive the docs — no catalog needed. Generate locally with:
+The DocC reference is not hosted. Inline `///` comments drive the docs — no catalog needed. Generate them locally with:
 
 ```bash
 swift package generate-documentation
