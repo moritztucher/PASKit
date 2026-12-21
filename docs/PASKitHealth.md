@@ -126,12 +126,12 @@ nor an app bundle: `PASHealthWriteAuthorization.derive(from:isAvailable:)`'s six
 `PASHealthPermission`'s identity/equality, the `.quantity`/`.characteristic`/`.workouts`
 conveniences, and the read/write type-set de-duplication `requestAuthorization` relies on.
 Constructing `HKQuantityType`/`HKCharacteristicType` needs no store or entitlement and runs on the
-bundle-less macOS CI host. `PASHealth.shared` is never referenced from a test — constructing the
+bundle-less macOS host. `PASHealth.shared` is never referenced from a test — constructing the
 singleton constructs a live `HKHealthStore`. Everything that touches `HKHealthStore` directly
 (`isAvailable`, `requestAuthorization`, `authorizationRequestStatus`, every read/write, foreground
 refresh, `excludingOwnSamples` via `HKSource.default()`) is exercised by the two consuming apps
-once they adopt, not invented here; compile coverage for the iOS surface comes from the
-`PASKitHealth` entry in the `ios-simulator-build` CI matrix.
+once they adopt, not invented here; compile coverage for the iOS surface comes from an iOS
+Simulator build of `PASKitHealth`, run on the Mac before a release.
 
 ## Future work
 
