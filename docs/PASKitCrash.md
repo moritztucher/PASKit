@@ -57,13 +57,17 @@ only after consent has been given again. Nothing is sent while consent is withdr
 
 ```swift
 PASCrash.shared.capture(error: error, context: ["screen": "review"])
+PASCrash.shared.capture(error: error, context: ["code": "14"], tags: ["area": "sync_push"],
+                        fingerprint: ["sync", "sync_push"])
 PASCrash.shared.capture(message: "Deck import skipped rows", level: .warning)
 PASCrash.shared.addBreadcrumb("Opened deck", category: "navigation", data: ["deck": deckID])
 PASCrash.shared.setTag("premium", forKey: "tier")
 ```
 
 All four are callable from any actor and are no-ops while the SDK is not running, so call sites
-need no consent check of their own. `context` is applied to a local scope for that one event only.
+need no consent check of their own. `context` (extras), `tags` and `fingerprint` are applied to a
+local scope for that one event only. Tags are searchable in Sentry; a non-empty fingerprint sets how
+events group into issues, for example one issue per area instead of one per error type.
 Values are `[String: String]` so they stay `Sendable`.
 
 ## API
@@ -77,6 +81,7 @@ Values are `[String: String]` so they stay `Sendable`.
 | `releaseName: String?` | `nil` | `nil` keeps the SDK default `bundleID@version+build`, which matches `sentry-cli` dSYM uploads. |
 | `tracesSampleRate: Double` | `0` | `0` leaves performance tracing off; above `0` enables it. |
 | `debug: Bool` | `false` | Verbose SDK logging. Keep off outside DEBUG. |
+| `enableMetricKit: Bool` | `false` | Sentry's MetricKit integration (hang, CPU and disk-write diagnostics from the system). When `true`, Sentry's deprecated app-hang tracker is switched off. |
 
 `PASCrashLevel` (`Sendable`): `.debug`, `.info`, `.warning`, `.error`, `.fatal`, mapped internally
 to `SentryLevel`.
@@ -86,7 +91,7 @@ to `SentryLevel`.
 - `isRunning: Bool`: whether the SDK is enabled.
 - `@MainActor start(_ config: PASCrashConfig)`: starts the SDK; idempotent; empty DSN is a no-op.
 - `@MainActor stop()`: closes the SDK; safe when not running.
-- `capture(error: any Error, context: [String: String]? = nil)`
+- `capture(error: any Error, context: [String: String]? = nil, tags: [String: String]? = nil, fingerprint: [String]? = nil)`
 - `capture(message: String, level: PASCrashLevel = .warning)`
 - `addBreadcrumb(_ message: String, category: String, data: [String: String]? = nil)`
 - `setTag(_ value: String, forKey key: String)`

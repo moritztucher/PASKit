@@ -29,17 +29,24 @@ public struct PASCrashConfig: Sendable {
     /// Verbose SDK logging. Keep off outside DEBUG builds.
     public let debug: Bool
 
+    /// Sentry's MetricKit integration: hang, CPU and disk-write diagnostics
+    /// from the system. When on, Sentry's own app-hang tracker is switched
+    /// off, since the SDK deprecates it in favour of MetricKit. Off by default.
+    public let enableMetricKit: Bool
+
     public init(
         dsn: String,
         environment: String = "production",
         releaseName: String? = nil,
         tracesSampleRate: Double = 0,
-        debug: Bool = false
+        debug: Bool = false,
+        enableMetricKit: Bool = false
     ) {
         self.dsn = dsn
         self.environment = environment
         self.releaseName = releaseName
         self.tracesSampleRate = tracesSampleRate
         self.debug = debug
+        self.enableMetricKit = enableMetricKit
     }
 }

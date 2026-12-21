@@ -1,5 +1,6 @@
 import XCTest
 @testable import PASKitCrash
+import Sentry
 
 final class PASCrashTests: XCTestCase {
 
@@ -67,10 +68,60 @@ final class PASCrashTests: XCTestCase {
         XCTAssertEqual(sut.releaseName, defaultRelease)
     }
 
+    func test_config_enableMetricKit_defaultsToOff() {
+        let sut = PASCrashConfig(dsn: "https://k@example.ingest.de.sentry.io/1")
+
+        XCTAssertFalse(sut.enableMetricKit)
+    }
+
+    func test_makeOptions_metricKitOff_keepsSDKDefaults() {
+        let defaults = Options()
+        let sut = PASCrash.makeOptions(PASCrashConfig(dsn: "https://k@example.ingest.de.sentry.io/1"))
+
+        XCTAssertEqual(sut.enableMetricKit, defaults.enableMetricKit)
+        XCTAssertEqual(sut.enableAppHangTracking, defaults.enableAppHangTracking)
+    }
+
+    func test_makeOptions_metricKitOn_enablesMetricKitAndDropsHangTracker() {
+        let config = PASCrashConfig(dsn: "https://k@example.ingest.de.sentry.io/1", enableMetricKit: true)
+
+        let sut = PASCrash.makeOptions(config)
+
+        XCTAssertTrue(sut.enableMetricKit)
+        XCTAssertFalse(sut.enableAppHangTracking)
+    }
+
+    func test_apply_setsExtrasTagsAndFingerprint() {
+        let scope = Scope()
+
+        PASCrash.apply(
+            context: ["domain": "FIRFirestoreErrorDomain"],
+            tags: ["area": "sync_push"],
+            fingerprint: ["sync", "sync_push", "14"],
+            to: scope
+        )
+        let sut = scope.serialize()
+
+        XCTAssertEqual((sut["extra"] as? [String: Any])?["domain"] as? String, "FIRFirestoreErrorDomain")
+        XCTAssertEqual((sut["tags"] as? [String: String])?["area"], "sync_push")
+        XCTAssertEqual(sut["fingerprint"] as? [String], ["sync", "sync_push", "14"])
+    }
+
+    func test_apply_nilAndEmptyInputs_leaveScopeEmpty() {
+        let scope = Scope()
+
+        PASCrash.apply(context: nil, tags: nil, fingerprint: [], to: scope)
+        let sut = scope.serialize()
+
+        XCTAssertNil(sut["tags"])
+        XCTAssertNil(sut["fingerprint"])
+        XCTAssertNil(sut["extra"])
+    }
+
     func test_capture_whenNotRunning_isNoOp() {
         let sut = PASCrash.shared
 
-        sut.capture(error: SampleError(), context: ["k": "v"])
+        sut.capture(error: SampleError(), context: ["k": "v"], tags: ["t": "v"], fingerprint: ["f"])
         sut.capture(message: "m", level: .fatal)
         sut.addBreadcrumb("b", category: "c", data: ["k": "v"])
         sut.setTag("v", forKey: "k")

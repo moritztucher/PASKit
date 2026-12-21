@@ -58,13 +58,32 @@ public final class PASCrash: Sendable {
 
     // MARK: - Capture
 
-    /// Report a handled error. `context` becomes extras on a local scope.
-    public func capture(error: any Error, context: [String: String]? = nil) {
+    /// Report a handled error. On a local scope, `context` becomes extras,
+    /// `tags` become searchable tags, and a non-empty `fingerprint` sets how
+    /// Sentry groups the event into issues.
+    public func capture(
+        error: any Error,
+        context: [String: String]? = nil,
+        tags: [String: String]? = nil,
+        fingerprint: [String]? = nil
+    ) {
         guard isRunning else { return }
         SentrySDK.capture(error: error) { scope in
-            for (key, value) in context ?? [:] {
-                scope.setExtra(value: value, key: key)
-            }
+            Self.apply(context: context, tags: tags, fingerprint: fingerprint, to: scope)
+        }
+    }
+
+    /// Writes a capture's extras, tags and fingerprint onto its scope.
+    /// Internal so tests can check it without starting the SDK.
+    static func apply(context: [String: String]?, tags: [String: String]?, fingerprint: [String]?, to scope: Scope) {
+        for (key, value) in context ?? [:] {
+            scope.setExtra(value: value, key: key)
+        }
+        for (key, value) in tags ?? [:] {
+            scope.setTag(value: value, key: key)
+        }
+        if let fingerprint, !fingerprint.isEmpty {
+            scope.setFingerprint(fingerprint)
         }
     }
 
@@ -105,6 +124,10 @@ public final class PASCrash: Sendable {
             options.releaseName = releaseName
         }
         options.debug = config.debug
+        if config.enableMetricKit {
+            options.enableMetricKit = true
+            options.enableAppHangTracking = false
+        }
         if config.tracesSampleRate > 0 {
             options.tracesSampleRate = NSNumber(value: config.tracesSampleRate)
         }
