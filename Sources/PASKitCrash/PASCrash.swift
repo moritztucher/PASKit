@@ -114,6 +114,18 @@ public final class PASCrash: Sendable {
 
     // MARK: - Options
 
+    /// Whether `event` is a MetricKit diagnostic whose reporting period began
+    /// before `date`. Sentry stamps these events with the payload's begin time
+    /// and marks them with an `mx_…` mechanism (`MXCrashDiagnostic` for crashes).
+    static func isMetricKitDiagnostic(_ event: Event, before date: Date) -> Bool {
+        let fromMetricKit = event.exceptions?.contains { exception in
+            guard let type = exception.mechanism?.type else { return false }
+            return type.hasPrefix("mx_") || type == "MXCrashDiagnostic"
+        } ?? false
+        guard fromMetricKit, let timestamp = event.timestamp else { return false }
+        return timestamp < date
+    }
+
     /// Builds the SDK options, including the hardcoded privacy floor.
     /// Internal so tests can assert the floor without starting the SDK.
     static func makeOptions(_ config: PASCrashConfig) -> Options {
@@ -127,6 +139,11 @@ public final class PASCrash: Sendable {
         if config.enableMetricKit {
             options.enableMetricKit = true
             options.enableAppHangTracking = false
+            if let notBefore = config.metricKitNotBefore {
+                options.beforeSend = { event in
+                    Self.isMetricKitDiagnostic(event, before: notBefore) ? nil : event
+                }
+            }
         }
         if config.tracesSampleRate > 0 {
             options.tracesSampleRate = NSNumber(value: config.tracesSampleRate)

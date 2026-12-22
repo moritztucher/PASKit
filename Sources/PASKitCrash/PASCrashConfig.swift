@@ -34,13 +34,22 @@ public struct PASCrashConfig: Sendable {
     /// off, since the SDK deprecates it in favour of MetricKit. Off by default.
     public let enableMetricKit: Bool
 
+    /// MetricKit diagnostics whose reporting period began before this date are
+    /// dropped instead of sent. MetricKit delivers a payload up to a day late,
+    /// so set this to the moment crash reports were last switched back on:
+    /// nothing from a period with reporting off then leaves the device.
+    /// `nil` sends every diagnostic. Only used when `enableMetricKit` is on;
+    /// other events are never filtered.
+    public let metricKitNotBefore: Date?
+
     public init(
         dsn: String,
         environment: String = "production",
         releaseName: String? = nil,
         tracesSampleRate: Double = 0,
         debug: Bool = false,
-        enableMetricKit: Bool = false
+        enableMetricKit: Bool = false,
+        metricKitNotBefore: Date? = nil
     ) {
         self.dsn = dsn
         self.environment = environment
@@ -48,5 +57,6 @@ public struct PASCrashConfig: Sendable {
         self.tracesSampleRate = tracesSampleRate
         self.debug = debug
         self.enableMetricKit = enableMetricKit
+        self.metricKitNotBefore = metricKitNotBefore
     }
 }

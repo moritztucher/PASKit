@@ -82,6 +82,7 @@ Values are `[String: String]` so they stay `Sendable`.
 | `tracesSampleRate: Double` | `0` | `0` leaves performance tracing off; above `0` enables it. |
 | `debug: Bool` | `false` | Verbose SDK logging. Keep off outside DEBUG. |
 | `enableMetricKit: Bool` | `false` | Sentry's MetricKit integration (hang, CPU and disk-write diagnostics from the system). When `true`, Sentry's deprecated app-hang tracker is switched off. |
+| `metricKitNotBefore: Date?` | `nil` | With MetricKit on, drops MetricKit diagnostics whose reporting period began before this date (MetricKit delivers up to a day late). Set it to when crash reports were last switched back on, so nothing from an off period is sent. Other events are never filtered. |
 
 `PASCrashLevel` (`Sendable`): `.debug`, `.info`, `.warning`, `.error`, `.fatal`, mapped internally
 to `SentryLevel`.
