@@ -128,4 +128,85 @@ final class PASCrashTests: XCTestCase {
 
         XCTAssertFalse(sut.isRunning)
     }
+
+    // MARK: - MetricKit off-period filter
+
+    private func metricKitEvent(type: String, at timestamp: Date) -> Event {
+        let event = Event()
+        let exception = Exception(value: "diagnostic", type: "MXHangDiagnostic")
+        exception.mechanism = Mechanism(type: type)
+        event.exceptions = [exception]
+        event.timestamp = timestamp
+        return event
+    }
+
+    func test_config_metricKitNotBefore_defaultsToNil() {
+        let sut = PASCrashConfig(dsn: "https://k@example.ingest.de.sentry.io/1")
+
+        XCTAssertNil(sut.metricKitNotBefore)
+    }
+
+    func test_makeOptions_metricKitWithoutNotBefore_setsNoFilter() {
+        let config = PASCrashConfig(dsn: "https://k@example.ingest.de.sentry.io/1", enableMetricKit: true)
+
+        let sut = PASCrash.makeOptions(config)
+
+        XCTAssertNil(sut.beforeSend)
+    }
+
+    func test_makeOptions_notBeforeWithMetricKitOff_setsNoFilter() {
+        let config = PASCrashConfig(dsn: "https://k@example.ingest.de.sentry.io/1", metricKitNotBefore: Date())
+
+        let sut = PASCrash.makeOptions(config)
+
+        XCTAssertNil(sut.beforeSend)
+    }
+
+    func test_beforeSend_metricKitDiagnosticFromBeforeCutoff_isDropped() throws {
+        let cutoff = Date(timeIntervalSince1970: 1_800_000_000)
+        let config = PASCrashConfig(
+            dsn: "https://k@example.ingest.de.sentry.io/1", enableMetricKit: true, metricKitNotBefore: cutoff
+        )
+        let beforeSend = try XCTUnwrap(PASCrash.makeOptions(config).beforeSend)
+
+        let result = beforeSend(metricKitEvent(type: "mx_hang_diagnostic", at: cutoff.addingTimeInterval(-60)))
+
+        XCTAssertNil(result)
+    }
+
+    func test_beforeSend_metricKitDiagnosticFromAfterCutoff_isKept() throws {
+        let cutoff = Date(timeIntervalSince1970: 1_800_000_000)
+        let config = PASCrashConfig(
+            dsn: "https://k@example.ingest.de.sentry.io/1", enableMetricKit: true, metricKitNotBefore: cutoff
+        )
+        let beforeSend = try XCTUnwrap(PASCrash.makeOptions(config).beforeSend)
+
+        let result = beforeSend(metricKitEvent(type: "mx_cpu_exception", at: cutoff.addingTimeInterval(60)))
+
+        XCTAssertNotNil(result)
+    }
+
+    func test_beforeSend_metricKitCrashFromBeforeCutoff_isDropped() throws {
+        let cutoff = Date(timeIntervalSince1970: 1_800_000_000)
+        let config = PASCrashConfig(
+            dsn: "https://k@example.ingest.de.sentry.io/1", enableMetricKit: true, metricKitNotBefore: cutoff
+        )
+        let beforeSend = try XCTUnwrap(PASCrash.makeOptions(config).beforeSend)
+
+        let result = beforeSend(metricKitEvent(type: "MXCrashDiagnostic", at: cutoff.addingTimeInterval(-60)))
+
+        XCTAssertNil(result)
+    }
+
+    func test_beforeSend_otherEventFromBeforeCutoff_isKept() throws {
+        let cutoff = Date(timeIntervalSince1970: 1_800_000_000)
+        let config = PASCrashConfig(
+            dsn: "https://k@example.ingest.de.sentry.io/1", enableMetricKit: true, metricKitNotBefore: cutoff
+        )
+        let beforeSend = try XCTUnwrap(PASCrash.makeOptions(config).beforeSend)
+
+        let result = beforeSend(metricKitEvent(type: "onerror", at: cutoff.addingTimeInterval(-60)))
+
+        XCTAssertNotNil(result)
+    }
 }
