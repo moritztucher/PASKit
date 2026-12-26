@@ -20,6 +20,7 @@ A thin, concrete wrapper over RevenueCat — configuration, live entitlement sta
 | `purchase(_ package:)` / `purchase(_ product:)` → `PASPurchaseResult` | Purchase flow; result carries `customerInfo`, `transaction`, `userCancelled`. |
 | `restorePurchases()` | Wire to an explicit "Restore Purchases" control (App Review requirement). |
 | `logIn(userId:)` / `logOut()` | Identity. **Shares one identity with `PASKitAnalytics`** — pass the same app-supplied user ID to both so revenue and analytics join on one key (convention, not code coupling — the modules stay independent). |
+| `setPostHogUserID(_:)` | Hands RevenueCat the customer's PostHog distinct ID as the reserved subscriber attribute `$posthogUserId` (0.9.3). RevenueCat's PostHog integration then reports its server-side events (trial conversion, renewal, cancellation) under that ID, so a customer who never signed in joins the app's own events. `nil` or an empty string clears it; ignored before `configure`. The module takes the ID as a plain string, so it does not depend on `PASKitAnalytics`. |
 | `offering(forPlacement:)` | Offering the dashboard targeting assigns to a placement, else `current`. Placement IDs are app vocabulary (typed `String`-enum overload). Used by `PASKitPurchasesUI`; works for custom paywalls too. |
 | `offering(firstOf:)` | Offering fallback chain: first existing identifier, else `currentOffering()` — the "campaign offering, else default" pattern. |
 | `StoreProduct.pasSavingsPercent(comparedToMonthly:)` / `PASPricingMath.savingsPercent` | Honest savings-%: yearly per-month price against the **live** monthly price, so the badge stays correct per storefront and after price changes. `nil` when ≤ 0 — never a "save 0%" badge. Pure math is public for tests. |
@@ -38,6 +39,7 @@ A thin, concrete wrapper over RevenueCat — configuration, live entitlement sta
 - **No vendor abstraction.** RevenueCat types pass through. Apps `import PASKitPurchases` and use `Package` / `CustomerInfo` directly.
 - **Entitlements as app vocabulary.** The module takes `String`-backed enums; entitlement IDs live in the app.
 - **Unified identity.** `PASPurchases.logIn` and `PASAnalytics.identify` consume the same app-supplied user ID — by documented convention, not a cross-module dependency.
+- **The PostHog ID is the app's to send.** `setPostHogUserID` (0.9.3, first needed by XueTang's goal funnel) is a pass-through: the app reads `PASAnalytics.shared.distinctId` and decides when it may leave the device. PASKit does not link the two modules and does not send the ID by itself, because consent, test installs and debug builds are app policy.
 
 ## Apple 2026 paywall compliance checklist (for consuming apps)
 
