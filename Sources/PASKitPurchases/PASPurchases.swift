@@ -182,6 +182,29 @@ public final class PASPurchases {
         return info
     }
 
+    // MARK: - Attribution
+
+    /// Tells RevenueCat's PostHog integration which PostHog distinct ID this
+    /// customer's subscription events belong to, as the reserved subscriber
+    /// attribute `$posthogUserId`. RevenueCat sends its events (trial
+    /// conversion, renewal, cancellation) from its server under the
+    /// customer's RevenueCat ID; an anonymous customer's ID is no PostHog
+    /// person, so without this the conversion of someone who never signed in
+    /// joins none of the app's own events.
+    ///
+    /// Pass `PASAnalytics.shared.distinctId`, again whenever it changes (an
+    /// `identify`, a `reset`). `nil` or an empty string clears the attribute.
+    /// The app owns when the ID may leave the device: call it only while
+    /// analytics consent holds and clear it when consent is withdrawn.
+    /// Ignored before `configure`.
+    public func setPostHogUserID(_ postHogUserID: String?) {
+        guard isConfigured else {
+            log.warning("PASPurchases.setPostHogUserID called before configure: ignored.")
+            return
+        }
+        Purchases.shared.attribution.setPostHogUserID(postHogUserID)
+    }
+
     // MARK: - Private
 
     private func ensureConfigured() throws {

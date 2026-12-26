@@ -213,6 +213,13 @@ let package = Package(
             name: "PASKitCrashTests",
             dependencies: ["PASKitCrash"]
         ),
+        // Covers PASKitPurchases' not-configured no-ops. Never configures the
+        // RevenueCat SDK (which needs an API key and a real bundle), so it runs
+        // on the Mac without a simulator.
+        .testTarget(
+            name: "PASKitPurchasesTests",
+            dependencies: ["PASKitPurchases"]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )
