@@ -87,6 +87,26 @@ public final class PASPurchases {
         isEntitled(entitlement.rawValue)
     }
 
+    /// Fetches the customer's record from RevenueCat now, past the device cache,
+    /// and publishes it as `customerInfo`.
+    ///
+    /// The customer-info stream announces a record only when it differs from
+    /// the last one, and the request date does not count as a difference. A
+    /// refetch that confirms the cached record is therefore silent: an app
+    /// can't tell "still lapsed" from "not checked yet". Use this where that
+    /// matters, for example before a win-back offer. The answer is fresh by
+    /// itself; no date has to be compared.
+    ///
+    /// Throws when RevenueCat can't be reached; `customerInfo` then keeps its
+    /// value. Not needed for ordinary gating, which the stream keeps current.
+    @discardableResult
+    public func refreshCustomerInfo() async throws -> CustomerInfo {
+        try ensureConfigured()
+        let info = try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
+        customerInfo = info
+        return info
+    }
+
     // MARK: - Offerings & products
 
     /// All offerings configured in the RevenueCat dashboard.

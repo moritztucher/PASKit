@@ -5,6 +5,7 @@ Thin facade over the RevenueCat SDK. PASKit owns the mechanism (`configure`, cus
 ## API
 
 - `PASPurchases` — `@MainActor @Observable` singleton (`PASPurchases.shared`). Observable `customerInfo`, seeded from the SDK's device cache at `configure` and kept live via RevenueCat's customer-info stream; `isEntitled(_:)` accepts a raw `String` or any `String`-backed enum. `offering(firstOf:)` is the "campaign offering, else default" fallback chain; `offering(forPlacement:)` resolves a dashboard placement to its offering, else the current one.
+- `PASPurchases.refreshCustomerInfo()`: fetches the customer's record now, past the device cache, publishes and returns it. For the few places that must know the record was checked in this run (a win-back offer), because the stream stays silent when a refetch only confirms the cached record. Throws offline.
 - `PASPurchases.setPostHogUserID(_:)`: hands RevenueCat the customer's PostHog distinct ID (`$posthogUserId`), so RevenueCat's own events (trial conversion, renewal) land on the same PostHog person as the app's events, guests included. `nil` clears it; ignored before `configure`.
 - `PASPurchasesConfig` — config struct passed to `configure` (`apiKey` (public SDK key), `appUserID`, `debugLogs`, `collectsAppleAdsAttribution` (Apple Ads attribution token, opt-in)).
 - `PASPurchaseResult` — named result of `purchase` (`customerInfo`, `transaction`, `userCancelled`).

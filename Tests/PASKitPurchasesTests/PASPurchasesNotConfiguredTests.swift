@@ -24,6 +24,16 @@ final class PASPurchasesNotConfiguredTests: XCTestCase {
         XCTAssertFalse(PASPurchases.shared.isEntitled("premium"))
     }
 
+    func test_refreshCustomerInfo_beforeConfigure_throws() async {
+        do {
+            _ = try await PASPurchases.shared.refreshCustomerInfo()
+            XCTFail("refreshCustomerInfo() must throw before configure")
+        } catch {
+            // Expected: PASError.unexpected, raised by the facade itself.
+        }
+        XCTAssertNil(PASPurchases.shared.customerInfo)
+    }
+
     func test_offerings_beforeConfigure_throws() async {
         do {
             _ = try await PASPurchases.shared.offerings()
